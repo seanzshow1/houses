@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.11.13/lib/p5.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.11.13/lib/addons/p5.sound.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime&family=Space+Mono&display=swap" rel="stylesheet">
+
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            background: #F7F4EA;
+        }
+
+        main {
+            width: 70%;
+            margin: 80px auto;
+        }
+
+        p,
+        .drop {
+            font-family: "Space Mono", monospace;
+            font-size: 20px;
+        }
+
+        #house-corner {
+            position: absolute;
+            bottom: 36px;
+            right: 36px;
+            width: 280px;
+            font-family: "Space Mono", monospace;
+            text-align: right;
+            z-index: 10;
+        }
+
+        #house-button {
+            font-family: "Space Mono", monospace;
+            font-size: 14px;
+            padding: 6px 12px;
+            background: #F7F4EA;
+            border: 1px solid #333;
+            cursor: pointer;
+            margin-bottom: 6px;
+        }
+
+        #house-button:hover {
+            background: #333;
+            color: #F7F4EA;
+        }
+
+        #house-button:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+
+        #house-image {
+            width: 100%;
+            max-height: 330px;
+            object-fit: cover;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            border: 1px solid #333;
+        }
+
+        #house-image.loaded {
+            display: block;
+            opacity: 1;
+        }
+
+        #house-status {
+            font-size: 11px;
+            margin: 4px 0;
+            color: #555;
+        }
+
+        #house-credit {
+            font-size: 10px;
+            color: #777;
+            line-height: 1.3;
+            margin: 4px 0 0 0;
+        }
+
+        #house-credit a {
+            color: #777;
+        }
+    </style>
+
+    <meta charset="utf-8" />
+</head>
+
+<body>
+    <main>
+        <p>&nbsp;</p>
+        <p> I guess when I think about it...</p>
+
+        <p> &nbsp I think about walls
+            <select can-mirror id="drop1" class="drop">
+                <option>bruised</option>
+                <option>dotted</option>
+            </select>
+            with
+            <select can-mirror id="drop2" class="drop">
+                <option>patches of damp</option>
+                <option>pictures</option>
+            </select>
+        </p>
+
+        <p> &nbsp &nbsp I think about
+            <select can-mirror id="drop3" class="drop">
+                <option>the carpet thats worn through to the floorboards</option>
+                <option>that sheepskin rug</option>
+                <option>things all over the floor</option>
+            </select>
+        </p>
+
+        <p> &nbsp I think about
+            <select can-mirror id="drop4" class="drop">
+                <option>shouting blocked out by music</option>
+                <option>music that made me want to sing</option>
+                <option>trying my hardest to be silent</option>
+            </select>
+        </p>
+
+        <p>I think about cooking
+            <select can-mirror id="drop5" class="drop">
+                <option>pasta and baked beans</option>
+                <option>in an oven not a microwave </option>
+            </select>
+            and how good it was
+        </p>
+
+        <p>
+            &nbsp I think about
+            <select can-mirror id="drop6" class="drop">
+                <option>putting cardboard over broken windows</option>
+                <option>the breeze running through the house </option>
+            </select>
+        </p>
+
+    </main>
+
+    <div id="house-corner">
+        <button id="house-button">lets see</button>
+        <p id="house-status"></p>
+        <img id="house-image" alt="" />
+        <p id="house-credit"></p>
+    </div>
+
+    <script>
+        const queries = ["old house", "abandoned house", "house exterior", "terraced house", "house facade"];
+        const imageExtensions = [".jpg", ".jpeg", ".png"];
+
+        const button = document.getElementById("house-button");
+        const img = document.getElementById("house-image");
+        const status = document.getElementById("house-status");
+        const credit = document.getElementById("house-credit");
+
+        function isUsableImage(item) {
+            const url = item.imageinfo && item.imageinfo[0] && item.imageinfo[0].url;
+            if (!url) return false;
+            const lower = url.toLowerCase();
+            return imageExtensions.some((ext) => lower.endsWith(ext));
+        }
+
+        function stripHtml(html) {
+            const div = document.createElement("div");
+            div.innerHTML = html || "";
+            return div.textContent || div.innerText || "";
+        }
+
+        async function loadRandomHouse() {
+            button.disabled = true;
+            img.classList.remove("loaded");
+            status.textContent = "loading...";
+            credit.innerHTML = "";
+
+            const query = queries[Math.floor(Math.random() * queries.length)];
+            const url = "https://commons.wikimedia.org/w/api.php"
+                + "?action=query"
+                + "&generator=search"
+                + `&gsrsearch=${encodeURIComponent(query)}`
+                + "&gsrnamespace=6"
+                + "&gsrlimit=30"
+                + "&prop=imageinfo"
+                + "&iiprop=url|extmetadata"
+                + "&format=json"
+                + "&origin=*";
+
+            try {
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error("request failed");
+                }
+                const data = await response.json();
+                const pages = data.query && data.query.pages;
+
+                if (!pages) {
+                    throw new Error("no results");
+                }
+
+                const candidates = Object.values(pages).filter(isUsableImage);
+                if (candidates.length === 0) {
+                    throw new Error("no usable images");
+                }
+
+                const choice = candidates[Math.floor(Math.random() * candidates.length)];
+                const info = choice.imageinfo[0];
+                const meta = info.extmetadata || {};
+
+                img.onload = () => {
+                    img.classList.add("loaded");
+                };
+                img.src = info.url;
+                img.alt = stripHtml(meta.ImageDescription && meta.ImageDescription.value) || "a house";
+
+                const artist = stripHtml(meta.Artist && meta.Artist.value) || "unknown";
+                const license = stripHtml(meta.LicenseShortName && meta.LicenseShortName.value) || "";
+                const pageLink = `https://commons.wikimedia.org/wiki/${encodeURIComponent(choice.title)}`;
+                credit.innerHTML = `photo by ${artist}${license ? " (" + license + ")" : ""}, via <a href="${pageLink}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
+
+                status.textContent = "";
+            } catch (err) {
+                status.textContent = "could not load an image, try again";
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        button.addEventListener("click", loadRandomHouse);
+
+
+        loadRandomHouse();
+    </script>
+</body>
+
+</html>
